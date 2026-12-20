@@ -24,9 +24,14 @@ Comportement des appareils clients (configurable) :
 
 from __future__ import annotations
 
+from inspect import signature
 from typing import Any
 
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
+from homeassistant.helpers.device_registry import (
+    CONNECTION_NETWORK_MAC,
+    DeviceInfo,
+    DeviceRegistry,
+)
 
 from .const import (
     ATTR_IP,
@@ -59,6 +64,22 @@ def box_device_info(entry: Any, data: dict[str, Any] | None) -> DeviceInfo:
     )
 
 
+def parent_device_info(entry: Any, via_device_id: str | None) -> dict[str, Any]:
+    """Retourne le paramètre de rattachement adapté à l'API HA installée.
+
+    Home Assistant remplace progressivement ``via_device`` (tuple domaine,
+    identifiant) par ``via_device_id`` (ID interne du DeviceEntry parent).
+    Le choix se fait sur la signature réelle de l'API, pas sur une version
+    supposée de Home Assistant.
+    """
+    parameters = signature(DeviceRegistry.async_get_or_create).parameters
+    if "via_device_id" in parameters:
+        return {"via_device_id": via_device_id} if via_device_id else {}
+
+    host = entry.data.get("host", "")
+    return {"via_device": (DOMAIN, f"box_{host}")}
+
+
 def client_device_info(
     entry: Any,
     device: dict[str, Any],
@@ -77,7 +98,7 @@ def client_device_info(
         manufacturer=str(device.get("manufacturer") or "Inconnu"),
         model=str(device.get("model") or "Client réseau"),
         name=nom,
-        via_device_id=via_device_id,
+        **parent_device_info(entry, via_device_id),
         connections={(CONNECTION_NETWORK_MAC, mac)},
         configuration_url=None,
     )

@@ -39,6 +39,7 @@ from homeassistant.util import dt as dt_util
 
 from .bbox_api import BboxError
 from .const import CONF_BLOCK_SCOPE, CONF_PROFILES, DEFAULT_BLOCK_SCOPE, DOMAIN
+from .devices import parent_device_info
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -621,5 +622,5 @@ class ParentalManager:
             name=f"Contrôle parental – {profile['name']}",
             manufacturer="Bouygues Telecom",
             model="Parental control",
-            via_device_id=self.coordinator.box_device_id,
+            **parent_device_info(self.entry, self.coordinator.box_device_id),
         )
