@@ -1,9 +1,20 @@
 {
   "domain": "bbox_4g",
   "name": "Bbox Bouygues",
-  "after_dependencies": ["lovelace"],
-  "codeowners": ["@MX10-AC2N"],
+  "after_dependencies": [
+    "lovelace"
+  ],
+  "categories": [
+    "computers_network.routers_network",
+    "presence_location.network_presence"
+  ],
+  "codeowners": [
+    "@MX10-AC2N"
+  ],
   "config_flow": true,
+  "connectivity": [
+    "network"
+  ],
   "dependencies": [],
   "documentation": "https://github.com/MX10-AC2N/BBox_4G",
   "integration_type": "hub",
