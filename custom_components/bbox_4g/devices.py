@@ -24,9 +24,14 @@ Comportement des appareils clients (configurable) :
 
 from __future__ import annotations
 
+from inspect import signature
 from typing import Any
 
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
+from homeassistant.helpers.device_registry import (
+    CONNECTION_NETWORK_MAC,
+    DeviceInfo,
+    DeviceRegistry,
+)
 
 from .const import (
     ATTR_IP,
@@ -59,8 +64,27 @@ def box_device_info(entry: Any, data: dict[str, Any] | None) -> DeviceInfo:
     )
 
 
+def parent_device_info(entry: Any, via_device_id: str | None) -> dict[str, Any]:
+    """Retourne le paramètre de rattachement adapté à l'API HA installée.
+
+    Home Assistant remplace progressivement ``via_device`` (tuple domaine,
+    identifiant) par ``via_device_id`` (ID interne du DeviceEntry parent).
+    Le choix se fait sur la signature réelle de l'API, pas sur une version
+    supposée de Home Assistant.
+    """
+    parameters = signature(DeviceRegistry.async_get_or_create).parameters
+    if "via_device_id" in parameters:
+        return {"via_device_id": via_device_id} if via_device_id else {}
+
+    host = entry.data.get("host", "")
+    return {"via_device": (DOMAIN, f"box_{host}")}
+
+
 def client_device_info(
-    entry: Any, device: dict[str, Any], data: dict[str, Any] | None = None
+    entry: Any,
+    device: dict[str, Any],
+    data: dict[str, Any] | None = None,
+    via_device_id: str | None = None,
 ) -> DeviceInfo:
     """Construit les informations de l'appareil « client » (téléphone, PC…).
 
@@ -74,7 +98,7 @@ def client_device_info(
         manufacturer=str(device.get("manufacturer") or "Inconnu"),
         model=str(device.get("model") or "Client réseau"),
         name=nom,
-        via_device=(DOMAIN, f"box_{entry.data.get('host', '')}"),
+        **parent_device_info(entry, via_device_id),
         connections={(CONNECTION_NETWORK_MAC, mac)},
         configuration_url=None,
     )
@@ -95,6 +119,7 @@ def get_device_info_for_client(
     entry: Any,
     device: dict[str, Any],
     data: dict[str, Any] | None = None,
+    via_device_id: str | None = None,
 ) -> DeviceInfo:
     """Retourne le DeviceInfo approprié selon le mode configuré.
 
@@ -110,7 +135,7 @@ def get_device_info_for_client(
     mode = options.get(CONF_DEVICE_MODE, DEFAULT_DEVICE_MODE)
 
     if mac in separate_macs or mode == "separate":
-        return client_device_info(entry, device, data)
+        return client_device_info(entry, device, data, via_device_id)
     return client_device_info_under_box(entry, device, data)
 
 
