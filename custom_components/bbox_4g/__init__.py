@@ -160,7 +160,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     device_registry = dr.async_get(hass)
     box_device = device_registry.async_get_or_create(
         config_entry_id=entry.entry_id,
-        **box_device_info(entry, coordinator.data).as_dict(),
+        **box_device_info(entry, coordinator.data),
     )
     coordinator.box_device_id = box_device.id
 
