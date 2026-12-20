@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
@@ -448,28 +449,37 @@ async def test_wifi_timer(hass, freezer):
     """Wi-Fi timer: the band is switched on, switched off after the delay, can be cancelled, and a band the box does not support gives a clear error with no timer left behind.
     FR: Minuteur Wi-Fi : la bande est allumée, éteinte après le délai, peut être annulée, et une bande non gérée par la box renvoie une erreur claire sans minuteur résiduel.
     """
-    c = FakeClient()
-    entry = await setup(hass, freezer, c)
-    await hass.services.async_call("bbox_4g", "wifi_timer", {"band": "5", "minutes": 30}, blocking=True)
-    await settle(hass)
-    assert c.wifi == [("5", True)]
-    timers = hass.data["bbox_4g"][entry.entry_id]["wifi_timers"]
-    assert "5" in timers.timers
-    await tick(hass, freezer, 29)
-    assert c.wifi == [("5", True)]
-    await tick(hass, freezer, 2)
-    assert c.wifi == [("5", True), ("5", False)]
-    assert not timers.timers
-    # cancel
-    await hass.services.async_call("bbox_4g", "wifi_timer", {"band": "24", "minutes": 60}, blocking=True)
-    await hass.services.async_call("bbox_4g", "wifi_timer", {"band": "24", "minutes": 0}, blocking=True)
-    await tick(hass, freezer, 70)
-    assert c.wifi[-1] == ("24", True) and ("24", False) not in c.wifi
-    # unsupported band (e.g. guest on Huawei): clear error, no timer left behind
-    from custom_components.bbox_4g.bbox_api import BboxError
-    def boom(band, enabled):
-        raise BboxError("no guest radio")
-    c.set_wifi = boom
-    with pytest.raises(Exception):
-        await hass.services.async_call("bbox_4g", "wifi_timer", {"band": "guest", "minutes": 60}, blocking=True)
-    assert "guest" not in timers.timers
+    # freezer.tick() advances time.monotonic() as well as wall-clock time.
+    # asyncio therefore sees synthetic 60-second callback durations although
+    # the test itself runs in a few seconds. Keep real stalls detectable.
+    loop = asyncio.get_running_loop()
+    previous_slow_callback_duration = loop.slow_callback_duration
+    loop.slow_callback_duration = max(previous_slow_callback_duration, 61.0)
+    try:
+        c = FakeClient()
+        entry = await setup(hass, freezer, c)
+        await hass.services.async_call("bbox_4g", "wifi_timer", {"band": "5", "minutes": 30}, blocking=True)
+        await settle(hass)
+        assert c.wifi == [("5", True)]
+        timers = hass.data["bbox_4g"][entry.entry_id]["wifi_timers"]
+        assert "5" in timers.timers
+        await tick(hass, freezer, 29)
+        assert c.wifi == [("5", True)]
+        await tick(hass, freezer, 2)
+        assert c.wifi == [("5", True), ("5", False)]
+        assert not timers.timers
+        # cancel
+        await hass.services.async_call("bbox_4g", "wifi_timer", {"band": "24", "minutes": 60}, blocking=True)
+        await hass.services.async_call("bbox_4g", "wifi_timer", {"band": "24", "minutes": 0}, blocking=True)
+        await tick(hass, freezer, 70)
+        assert c.wifi[-1] == ("24", True) and ("24", False) not in c.wifi
+        # unsupported band (e.g. guest on Huawei): clear error, no timer left behind
+        from custom_components.bbox_4g.bbox_api import BboxError
+        def boom(band, enabled):
+            raise BboxError("no guest radio")
+        c.set_wifi = boom
+        with pytest.raises(Exception):
+            await hass.services.async_call("bbox_4g", "wifi_timer", {"band": "guest", "minutes": 60}, blocking=True)
+        assert "guest" not in timers.timers
+    finally:
+        loop.slow_callback_duration = previous_slow_callback_duration
