@@ -94,7 +94,7 @@ class BboxWakeButton(_BboxButton):
         else:
             self._attr_name = f"Réveiller – {self._name}"
         self._attr_device_info = get_device_info_for_client(
-            entry, {"mac": self._mac, "name": self._name}, coordinator.data
+            entry, {"mac": self._mac, "name": self._name}, coordinator.data, coordinator.box_device_id
         )
 
     @property

@@ -50,6 +50,9 @@ class BboxCoordinator(DataUpdateCoordinator):
         )
         self.entry = entry
         self.client = client
+        # Identifiant du DeviceEntry parent « Bbox », créé avant le setup
+        # des plateformes dans __init__.async_setup_entry.
+        self.box_device_id: str | None = None
         # Nombre de cycles pendant lesquels un appareil est absent de la
         # table de la box. On n'enlève ses entités qu'après plusieurs cycles
         # d'absence : une lecture incomplète (table qui échoue) ne doit pas

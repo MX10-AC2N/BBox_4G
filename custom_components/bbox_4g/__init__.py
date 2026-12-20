@@ -26,6 +26,7 @@ from homeassistant.exceptions import (
 )
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers import device_registry as dr
 
 from .bbox_api import BboxAuthError, BboxError, detect_client, wake_on_lan
 from .const import (
@@ -58,6 +59,7 @@ from .const import (
 )
 from .coordinator import BboxCoordinator
 from .dashboard import async_setup_selected_dashboards
+from .devices import box_device_info
 from .parental import BONUS_MINUTES, OVERRIDE_MINUTES, QUOTA_MAX, ParentalManager
 from .wifi_timer import BANDS, WifiTimers
 
@@ -152,6 +154,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     coordinator = BboxCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
+
+    # Enregistrer explicitement la Bbox avant les plateformes : les appareils
+    # clients et les profils parentaux peuvent ainsi référencer son ID interne.
+    device_registry = dr.async_get(hass)
+    box_device = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        **box_device_info(entry, coordinator.data).as_dict(),
+    )
+    coordinator.box_device_id = box_device.id
 
     parental = ParentalManager(hass, entry, coordinator)
     timers = WifiTimers(hass, entry, coordinator)

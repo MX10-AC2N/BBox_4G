@@ -199,7 +199,7 @@ class BboxInternetSwitch(_BboxSwitch):
         else:
             self._attr_name = f"Accès Internet – {self._name}"
         self._attr_device_info = get_device_info_for_client(
-            entry, {"mac": self._mac, "name": self._name}, coordinator.data
+            entry, {"mac": self._mac, "name": self._name}, coordinator.data, coordinator.box_device_id
         )
 
     @property
@@ -283,7 +283,7 @@ class BboxDeviceWifiSwitch(_BboxSwitch):
         else:
             self._attr_name = f"Wifi – {self._name}"
         self._attr_device_info = get_device_info_for_client(
-            entry, {"mac": self._mac, "name": self._name}, coordinator.data
+            entry, {"mac": self._mac, "name": self._name}, coordinator.data, coordinator.box_device_id
         )
 
     @property
@@ -375,7 +375,7 @@ class BboxDeviceSwitch(_BboxSwitch):
         else:
             self._attr_name = f"Connexion – {self._name}"
         self._attr_device_info = get_device_info_for_client(
-            entry, {"mac": self._mac, "name": self._name}, coordinator.data
+            entry, {"mac": self._mac, "name": self._name}, coordinator.data, coordinator.box_device_id
         )
 
     @property
@@ -479,7 +479,7 @@ class BboxSeparateDeviceSwitch(_BboxSwitch):
             self._attr_name = f"Appareil indépendant – {self._name}"
         # Ce switch est toujours rattaché à la Bbox (ou au client selon le mode)
         self._attr_device_info = get_device_info_for_client(
-            entry, {"mac": self._mac, "name": self._name}, coordinator.data
+            entry, {"mac": self._mac, "name": self._name}, coordinator.data, coordinator.box_device_id
         )
 
     @property

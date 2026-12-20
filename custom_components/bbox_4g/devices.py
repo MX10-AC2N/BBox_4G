@@ -60,7 +60,10 @@ def box_device_info(entry: Any, data: dict[str, Any] | None) -> DeviceInfo:
 
 
 def client_device_info(
-    entry: Any, device: dict[str, Any], data: dict[str, Any] | None = None
+    entry: Any,
+    device: dict[str, Any],
+    data: dict[str, Any] | None = None,
+    via_device_id: str | None = None,
 ) -> DeviceInfo:
     """Construit les informations de l'appareil « client » (téléphone, PC…).
 
@@ -74,7 +77,7 @@ def client_device_info(
         manufacturer=str(device.get("manufacturer") or "Inconnu"),
         model=str(device.get("model") or "Client réseau"),
         name=nom,
-        via_device=(DOMAIN, f"box_{entry.data.get('host', '')}"),
+        via_device_id=via_device_id,
         connections={(CONNECTION_NETWORK_MAC, mac)},
         configuration_url=None,
     )
@@ -95,6 +98,7 @@ def get_device_info_for_client(
     entry: Any,
     device: dict[str, Any],
     data: dict[str, Any] | None = None,
+    via_device_id: str | None = None,
 ) -> DeviceInfo:
     """Retourne le DeviceInfo approprié selon le mode configuré.
 
@@ -110,7 +114,7 @@ def get_device_info_for_client(
     mode = options.get(CONF_DEVICE_MODE, DEFAULT_DEVICE_MODE)
 
     if mac in separate_macs or mode == "separate":
-        return client_device_info(entry, device, data)
+        return client_device_info(entry, device, data, via_device_id)
     return client_device_info_under_box(entry, device, data)
 
 

@@ -616,11 +616,10 @@ class ParentalManager:
     def device_info(self, profile: dict[str, Any]) -> Any:
         from homeassistant.helpers.device_registry import DeviceInfo
 
-        host = self.entry.data.get("host", "")
         return DeviceInfo(
             identifiers={(DOMAIN, f"parental_{profile['id']}")},
             name=f"Contrôle parental – {profile['name']}",
             manufacturer="Bouygues Telecom",
             model="Parental control",
-            via_device=(DOMAIN, f"box_{host}"),
+            via_device_id=self.coordinator.box_device_id,
         )

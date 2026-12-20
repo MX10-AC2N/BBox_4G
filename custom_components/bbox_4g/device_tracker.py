@@ -84,6 +84,7 @@ class BboxScannerTracker(CoordinatorEntity, ScannerEntity):
             entry,
             {"mac": self._mac, "name": self._name, **(device or {})},
             coordinator.data,
+            coordinator.box_device_id,
         )
 
     @property
