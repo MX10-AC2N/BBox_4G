@@ -40,6 +40,22 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --upgrade pytest pytest-homeassistant-custom-component
 
+      - name: Report tested environment
+        run: |
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import platform
+          from importlib.metadata import version
+
+          print("## Compatibility audit environment")
+          print(f"- Python: `{platform.python_version()}`")
+          print(f"- Home Assistant: `{version('homeassistant')}`")
+          print(f"- pytest: `{version('pytest')}`")
+          print(
+              "- pytest-homeassistant-custom-component: "
+              f"`{version('pytest-homeassistant-custom-component')}`"
+          )
+          PY
+
       - name: Run tests and capture Home Assistant warnings
         shell: bash
         env:
@@ -48,19 +64,74 @@ jobs:
           set -o pipefail
           pytest --log-cli-level=WARNING --junitxml=ha-compatibility-junit.xml 2>&1 | tee ha-compatibility.log
 
-      - name: Fail if Home Assistant reports deprecated APIs used by BBox 4G
+      - name: Audit deprecation notices
         if: always()
         shell: bash
         run: |
           if [ ! -f ha-compatibility.log ]; then
-            echo "The test log was not generated." >> "$GITHUB_STEP_SUMMARY"
+            echo "## Deprecation audit" >> "$GITHUB_STEP_SUMMARY"
+            echo "Test log unavailable; deprecation scan was skipped." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
 
-          if grep -Eiq "Detected that custom integration ['\"]bbox_4g['\"].*(deprecated|will stop working)" ha-compatibility.log; then
-            echo "## Home Assistant deprecations detected" >> "$GITHUB_STEP_SUMMARY"
-            grep -Ei "Detected that custom integration ['\"]bbox_4g['\"].*(deprecated|will stop working)" ha-compatibility.log >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
+          python - <<'PY'
+          import re
+          from pathlib import Path
 
-          echo "No Home Assistant custom-integration deprecation notices were found in the test log." >> "$GITHUB_STEP_SUMMARY"
+          log = Path("ha-compatibility.log").read_text(errors="replace").splitlines()
+
+          ha_notices = [
+              line for line in log
+              if re.search(
+                  r"Detected that custom integration ['\"]bbox_4g['\"].*"
+                  r"(deprecated|will stop working)",
+                  line,
+                  re.IGNORECASE,
+              )
+          ]
+          integration_python = [
+              line for line in log
+              if "custom_components/bbox_4g/" in line
+              and re.search(r"(DeprecationWarning|PendingDeprecationWarning)", line)
+          ]
+          external_python = [
+              line for line in log
+              if re.search(
+                  r"(DeprecationWarning|PendingDeprecationWarning|PytestDeprecationWarning)",
+                  line,
+              )
+          ]
+
+          summary = Path(__import__("os").environ["GITHUB_STEP_SUMMARY"])
+          with summary.open("a") as output:
+              output.write("## Deprecation audit\n")
+              output.write(
+                  f"- Home Assistant notices for BBox 4G: **{len(ha_notices)}**\n"
+              )
+              output.write(
+                  f"- Python deprecations originating in BBox 4G: "
+                  f"**{len(integration_python)}**\n"
+              )
+              output.write(
+                  f"- Python/framework deprecations in the environment: "
+                  f"**{len(external_python)}** (informational)\n"
+              )
+
+              if ha_notices:
+                  output.write("\n### Home Assistant integration notices\n")
+                  for line in ha_notices:
+                      output.write(f"- `{line.strip()}`\n")
+              if integration_python:
+                  output.write("\n### Python deprecations in BBox 4G\n")
+                  for line in integration_python:
+                      output.write(f"- `{line.strip()}`\n")
+              if external_python:
+                  output.write("\n### External/framework notices (not blocking)\n")
+                  for line in external_python:
+                      output.write(f"- `{line.strip()}`\n")
+
+          if ha_notices or integration_python:
+              raise SystemExit(
+                  "Deprecation notices originate from BBox 4G; review required."
+              )
+          PY
