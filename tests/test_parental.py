@@ -445,6 +445,45 @@ async def test_custom_names(hass, freezer):
     assert hass.data["bbox_4g"][entry.entry_id]["coordinator"].device_by_mac(LEA)["name"] == "Tel Léa"
 
 
+
+
+async def test_wifi_schedule_night_and_morning(hass, freezer):
+    """The Wi-Fi scheduler disables both radios overnight and restores only 2.4 GHz in the morning.
+    FR: Le programmateur coupe les deux bandes Wi-Fi la nuit et ne réactive que le 2,4 GHz le matin.
+    """
+    c = FakeClient()
+    entry = await setup(
+        hass, freezer, c,
+        options={
+            "wifi_schedule_enabled": True,
+            "wifi_schedule_off": "23:00",
+            "wifi_schedule_on": "06:30",
+            "wifi_schedule_days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        },
+    )
+    scheduler = hass.data["bbox_4g"][entry.entry_id]["wifi_schedule"]
+    assert c.wifi[-2:] == [("24", True), ("5", False)]
+
+    c.wifi.clear()
+    freezer.move_to(at(2026, 11, 9, 23, 0))
+    await scheduler.async_apply()
+    assert c.wifi == [("24", False), ("5", False)]
+
+    c.wifi.clear()
+    freezer.move_to(at(2026, 11, 10, 6, 30))
+    await scheduler.async_apply()
+    assert c.wifi == [("24", True), ("5", False)]
+
+
+async def test_wifi_schedule_disabled_does_not_change_radios(hass, freezer):
+    """A disabled Wi-Fi schedule leaves the router's radio state untouched.
+    FR: Une programmation Wi-Fi désactivée ne modifie pas l'état des bandes du routeur.
+    """
+    c = FakeClient()
+    await setup(hass, freezer, c, options={"wifi_schedule_enabled": False})
+    assert c.wifi == []
+
+
 async def test_wifi_timer(hass, freezer):
     """Wi-Fi timer: the band is switched on, switched off after the delay, can be cancelled, and a band the box does not support gives a clear error with no timer left behind.
     FR: Minuteur Wi-Fi : la bande est allumée, éteinte après le délai, peut être annulée, et une bande non gérée par la box renvoie une erreur claire sans minuteur résiduel.
