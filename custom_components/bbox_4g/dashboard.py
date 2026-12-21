@@ -89,6 +89,14 @@ _TEXTS: dict[str, dict[str, str]] = {
         "none_connected": "Aucun appareil connecté.",
         "none_blocked": "Aucun appareil bloqué.",
         "parental": "Contrôle parental",
+        "wifi_schedule": "Programmation Wi-Fi",
+        "wifi_off_at": "Coupure",
+        "wifi_on_at": "Réactivation",
+        "wifi_days": "Jours actifs",
+        "wifi_schedule_hint": "Les horaires, les jours actifs et le mode de réactivation se règlent directement ici.",
+        "configuration": "Configuration",
+        "configuration_hint": "Les réglages généraux de l'intégration et le choix des dashboards restent accessibles dans les options Bbox.",
+        "pc_empty": "Aucun profil parental configuré.",
         "pc_windows": "Plages de coupure",
         "pc_control": "Contrôle",
         "pc_extra": "+1 h",
@@ -143,6 +151,14 @@ _TEXTS: dict[str, dict[str, str]] = {
         "none_connected": "No connected device.",
         "none_blocked": "No blocked device.",
         "parental": "Parental control",
+        "wifi_schedule": "Wi-Fi schedule",
+        "wifi_off_at": "Wi-Fi off",
+        "wifi_on_at": "Wi-Fi on",
+        "wifi_days": "Active days",
+        "wifi_schedule_hint": "Set the times, active days and resume mode directly here.",
+        "configuration": "Configuration",
+        "configuration_hint": "General integration settings and dashboard selection remain available from the Bbox integration options.",
+        "pc_empty": "No parental profile configured.",
         "pc_windows": "Bedtime windows",
         "pc_control": "Control",
         "pc_extra": "+1 h",
@@ -903,13 +919,73 @@ def _config_auto(hass: HomeAssistant) -> dict[str, Any]:
     }
 
 
+def _schedule_entities(hass: HomeAssistant) -> list[str]:
+    reg = er.async_get(hass)
+    return _only([
+        _eid(reg, "switch", "wifi_schedule_enabled"),
+        _eid(reg, "select", "wifi_schedule_resume_mode"),
+        _eid(reg, "time", "wifi_schedule_off"),
+        _eid(reg, "time", "wifi_schedule_on"),
+        *[_eid(reg, "switch", f"wifi_schedule_day_{day}") for day in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")],
+    ])
+
+
+def _wifi_view(hass: HomeAssistant, kind: str) -> dict[str, Any]:
+    txt = _t(hass)
+    box = _box_entities(hass)
+    rows = _only([box.get("wifi"), box.get("wifi24"), box.get("wifi5")])
+    rows += _schedule_entities(hass)
+    schedule = next((v.get("wifi_schedule") for v in (hass.data.get(DOMAIN) or {}).values() if isinstance(v, dict) and v.get("wifi_schedule")), None)
+    cfg = schedule.config if schedule else {}
+    day_names = ({"mon": "lun.", "tue": "mar.", "wed": "mer.", "thu": "jeu.", "fri": "ven.", "sat": "sam.", "sun": "dim."} if str(getattr(hass.config, "language", "en")).lower().startswith("fr") else {"mon": "Mon", "tue": "Tue", "wed": "Wed", "thu": "Thu", "fri": "Fri", "sat": "Sat", "sun": "Sun"})
+    active_days = ", ".join(day_names.get(day, day) for day in cfg.get("days", []))
+    schedule_info = {
+        "type": "markdown",
+        "content": (
+            f"### {txt['wifi_schedule']}\n"
+            f"{txt['wifi_days']}: **{active_days}**\n\n"
+            f"{txt['wifi_schedule_hint']}"
+        ),
+    }
+    cards = [{"type": "entities", "title": txt["wifi"], "show_header_toggle": False, "entities": rows}, schedule_info]
+    return {"title": txt["wifi"], "path": "wifi", "icon": "mdi:wifi", "type": "masonry", "cards": cards}
+
+
+def _parental_view(hass: HomeAssistant, kind: str) -> dict[str, Any]:
+    txt = _t(hass)
+    profiles = _parental_profiles(hass)
+    cards = [(_parental_mushroom_card(txt, p) if kind == DASHBOARD_MUSHROOM else _parental_native_card(txt, p)) for p in profiles]
+    if not cards:
+        cards = [{"type": "markdown", "content": txt["pc_empty"]}]
+    return {"title": txt["parental"], "path": "parental", "icon": "mdi:shield-account", "type": "masonry", "cards": cards}
+
+
+def _configuration_view(hass: HomeAssistant) -> dict[str, Any]:
+    txt = _t(hass)
+    cards = [{"type": "markdown", "content": txt["configuration_hint"]}]
+    return {"title": txt["configuration"], "path": "configuration", "icon": "mdi:cog", "type": "masonry", "cards": cards}
+
+
 def _config_for(hass: HomeAssistant, kind: str) -> dict[str, Any]:
     builders = {
         DASHBOARD_NATIVE: _config_native,
         DASHBOARD_AUTO: _config_auto,
         DASHBOARD_MUSHROOM: _config_mushroom,
     }
-    return builders.get(kind, _config_native)(hass)
+    config = builders.get(kind, _config_native)(hass)
+    # Separate day-to-day control from Wi-Fi scheduling and parental settings.
+    home = config["views"][0]
+    if home.get("type") == "sections" and home.get("sections"):
+        home["sections"] = [section for section in home["sections"] if not any(
+            card.get("heading") == _t(hass)["parental"] or card.get("title") == _t(hass)["parental"]
+            for card in section.get("cards", [])[:1]
+        )]
+    elif home.get("cards"):
+        home["cards"] = [card for card in home["cards"] if not (
+            isinstance(card, dict) and (card.get("title", "").startswith(_t(hass)["parental"]))
+        )]
+    config["views"].extend([_wifi_view(hass, kind), _parental_view(hass, kind), _configuration_view(hass)])
+    return config
 
 
 # ---------------------------------------------------------------------------

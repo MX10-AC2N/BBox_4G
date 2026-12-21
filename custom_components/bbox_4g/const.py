@@ -53,6 +53,7 @@ PLATFORMS = [
     "button",
     "number",
     "time",
+    "select",
     "event",
 ]
 

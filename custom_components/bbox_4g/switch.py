@@ -85,6 +85,8 @@ async def async_setup_entry(
             BboxWifiSwitch(coordinator, entry, band="all"),
             BboxWifiSwitch(coordinator, entry, band="24"),
             BboxWifiSwitch(coordinator, entry, band="5"),
+            BboxWifiScheduleSwitch(coordinator, entry),
+            *(BboxWifiScheduleDaySwitch(coordinator, entry, day) for day in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")),
             *(build_parental("switch", manager) if manager else []),
         ]
     )
@@ -526,3 +528,68 @@ class BboxSeparateDeviceSwitch(_BboxSwitch):
         self.hass.config_entries.async_update_entry(self._entry, options=options)
         # Le DeviceInfo est fixé à la création : il faut recharger.
         await self.hass.config_entries.async_reload(self._entry.entry_id)
+
+
+class BboxWifiScheduleSwitch(_BboxSwitch):
+    """Enable or disable the recurring Wi-Fi quiet-hours schedule."""
+
+    _attr_translation_key = "wifi_schedule_enabled"
+    _attr_icon = "mdi:calendar-clock"
+
+    def __init__(self, coordinator: BboxCoordinator, entry: ConfigEntry) -> None:
+        super().__init__(coordinator, entry)
+        self._attr_unique_id = "wifi_schedule_enabled"
+
+    @property
+    def is_on(self) -> bool:
+        return bool((self._entry.options or {}).get("wifi_schedule_enabled", False))
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set_enabled(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set_enabled(False)
+
+    async def _set_enabled(self, enabled: bool) -> None:
+        options = dict(self._entry.options or {})
+        options["wifi_schedule_enabled"] = enabled
+        self.hass.config_entries.async_update_entry(self._entry, options=options)
+        self.async_write_ha_state()
+
+
+class BboxWifiScheduleDaySwitch(_BboxSwitch):
+    """Enable one weekday in the recurring Wi-Fi schedule."""
+
+    _attr_icon = "mdi:calendar-check"
+
+    _DAY_NAMES = {
+        "mon": "Monday", "tue": "Tuesday", "wed": "Wednesday",
+        "thu": "Thursday", "fri": "Friday", "sat": "Saturday", "sun": "Sunday",
+    }
+
+    def __init__(self, coordinator: BboxCoordinator, entry: ConfigEntry, day: str) -> None:
+        super().__init__(coordinator, entry)
+        self._day = day
+        self._attr_unique_id = f"wifi_schedule_day_{day}"
+        self._attr_translation_key = f"wifi_schedule_day_{day}"
+
+    @property
+    def is_on(self) -> bool:
+        return self._day in (self._entry.options or {}).get("wifi_schedule_days", ["mon", "tue", "wed", "thu", "fri", "sat", "sun"])
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._set_day(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._set_day(False)
+
+    async def _set_day(self, enabled: bool) -> None:
+        options = dict(self._entry.options or {})
+        days = list(options.get("wifi_schedule_days", ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]))
+        if enabled and self._day not in days:
+            days.append(self._day)
+        elif not enabled and self._day in days:
+            days.remove(self._day)
+        options["wifi_schedule_days"] = days
+        self.hass.config_entries.async_update_entry(self._entry, options=options)
+        self.async_write_ha_state()

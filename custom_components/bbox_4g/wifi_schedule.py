@@ -40,6 +40,7 @@ class WifiSchedule:
             "off_time": str(options.get("wifi_schedule_off", DEFAULT_OFF_TIME)),
             "on_time": str(options.get("wifi_schedule_on", DEFAULT_ON_TIME)),
             "days": list(options.get("wifi_schedule_days", DEFAULT_DAYS)),
+            "resume_mode": str(options.get("wifi_schedule_resume_mode", "24")),
         }
 
     async def async_start(self) -> None:
@@ -69,7 +70,11 @@ class WifiSchedule:
         on = time.fromisoformat(cfg["on_time"])
         days = {DAY_INDEX[d] for d in cfg["days"] if d in DAY_INDEX}
         if not days:
-            return (True, False)
+            return {
+                "all": (True, True),
+                "24": (True, False),
+                "5": (False, True),
+            }.get(cfg.get("resume_mode", "24"), (True, False))
 
         minute = current.hour * 60 + current.minute
         off_minute = off.hour * 60 + off.minute
@@ -82,7 +87,14 @@ class WifiSchedule:
             )
         else:
             quiet = current.weekday() in days and on_minute <= minute < off_minute
-        return (not quiet, False)
+        if quiet:
+            return (False, False)
+        mode = cfg.get("resume_mode", "24")
+        return {
+            "all": (True, True),
+            "24": (True, False),
+            "5": (False, True),
+        }.get(mode, (True, False))
 
     async def async_apply(self, force: bool = False) -> None:
         """Reconcile radio states; failures are retried on the next minute tick."""
