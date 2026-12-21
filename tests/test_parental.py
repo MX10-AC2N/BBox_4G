@@ -280,7 +280,7 @@ async def test_options_flow(hass, freezer):
     c = FakeClient()
     entry = await setup(hass, freezer, c, profiles=[], options={"scan_interval": 60, "block_scope": "lan"})
     r = await hass.config_entries.options.async_init(entry.entry_id)
-    assert r["type"] == "menu" and r["menu_options"] == ["settings", "device_names", "parental_add"]
+    assert r["type"] == "menu" and r["menu_options"] == ["settings", "wifi_schedule", "device_names", "parental_add"]
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"next_step_id": "parental_add"})
     assert r["type"] == "form"
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"name": " ", "macs": [LEA]})
@@ -539,9 +539,8 @@ async def test_wifi_schedule_resume_modes(hass, freezer):
     from custom_components.bbox_4g.wifi_schedule import WifiSchedule
 
     client = FakeClient()
-    # async_update_entry invokes the integration's update listener and reloads
-    # the config entry. Keep the router client factory mocked for the entire
-    # sequence, not just for the initial setup performed by setup().
+    # Updating config-entry options reloads the integration. Keep the factory
+    # patched for those reloads as well as for the initial setup helper.
     with patch("custom_components.bbox_4g._build_client", return_value=client) as build_client:
         entry = await setup(hass, freezer, client, options={
             "wifi_schedule_enabled": False,
@@ -557,26 +556,19 @@ async def test_wifi_schedule_resume_modes(hass, freezer):
             return_value=datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc),
         ):
             for reload_count, (mode, expected) in enumerate(
-                (
-                    ("24", (True, False)),
-                    ("all", (True, True)),
-                    ("5", (False, True)),
-                ),
+                (("24", (True, False)), ("all", (True, True)), ("5", (False, True))),
                 start=1,
             ):
                 options = dict(entry.options)
                 options["wifi_schedule_resume_mode"] = mode
                 hass.config_entries.async_update_entry(entry, options=options)
-
-                # The update listener reloads the config entry asynchronously.
-                # Wait for it before inspecting the newly-created scheduler.
                 await hass.async_block_till_done(wait_background_tasks=True)
+
                 schedule = hass.data["bbox_4g"][entry.entry_id]["wifi_schedule"]
-                assert build_client.call_count == reload_count
                 assert isinstance(schedule, WifiSchedule)
                 assert schedule.config["resume_mode"] == mode
                 assert schedule._target() == expected
+                assert build_client.call_count == reload_count
 
-        # setup() temporarily installs its own factory mock for initial setup;
-        # all three subsequent config-entry reloads must use this outer mock.
+        # All three option changes must reload through the fake client.
         assert build_client.call_count == 3

@@ -117,3 +117,25 @@ async def test_left_table_renders(hass, freezer):
         assert len(tables) == 1, kind
         out = Template(tables[0], hass).async_render(parse_result=False)
         assert "Tel Léa | Illimité |" in out and "PC Léa | Illimité |" in out, out
+
+
+async def test_configuration_view_exposes_active_settings_and_editor(hass, freezer):
+    """The configuration tab summarizes active options and opens the HA integration editor."""
+    entry = await setup(hass, freezer, FakeClient(), options={
+        "scan_interval": 90,
+        "block_scope": "wifi",
+        "device_mode": "separate",
+        "dashboards": ["native", "mushroom"],
+    })
+    view = D._configuration_view(hass)
+    rendered = json.dumps(view, ensure_ascii=False)
+    assert "90 s" in rendered
+    assert "Wi-Fi" in rendered
+    assert "Appareils séparés" in rendered
+    assert "Native, Mushroom" in rendered
+    buttons = [card for card in view["cards"] if card.get("type") == "button"]
+    assert len(buttons) == 1
+    assert buttons[0]["tap_action"] == {
+        "action": "navigate",
+        "navigation_path": f"/config/integrations/integration/{entry.entry_id}",
+    }
