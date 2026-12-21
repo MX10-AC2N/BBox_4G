@@ -1,5 +1,7 @@
+import asyncio
 import json
 import re
+from unittest.mock import patch
 from homeassistant.helpers.template import Template
 from custom_components.bbox_4g import dashboard as D
 from .test_parental import FakeClient, setup, tick, ent, settle
@@ -139,3 +141,85 @@ async def test_configuration_view_exposes_active_settings_and_editor(hass, freez
         "action": "navigate",
         "navigation_path": f"/config/integrations/integration/{entry.entry_id}",
     }
+    # This test enables automatic dashboard generation; unload explicitly so
+    # its delayed coordinator write is cancelled through the real lifecycle.
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+
+async def test_dashboard_write_timer_is_cancelled_on_unload(hass, freezer):
+    """A pending dashboard write timer is cancelled when the config entry unloads."""
+    callbacks = []
+    cancelled_timers = []
+
+    def capture_timer(_hass, _delay, callback):
+        callbacks.append(callback)
+        return lambda: cancelled_timers.append(True)
+
+    with patch(
+        "custom_components.bbox_4g.coordinator.async_call_later",
+        side_effect=capture_timer,
+    ):
+        entry = await setup(
+            hass,
+            freezer,
+            FakeClient(),
+            options={"dashboards": ["native"]},
+        )
+        coordinator = hass.data["bbox_4g"][entry.entry_id]["coordinator"]
+
+        # The initial coordinator refresh schedules the delayed dashboard write.
+        assert callbacks
+        assert coordinator._dashboard_write_unsub is not None
+        assert coordinator._dashboard_write_task is None
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+        assert coordinator._stopped is True
+        assert coordinator._dashboard_write_unsub is None
+        assert coordinator._dashboard_write_task is None
+        assert cancelled_timers == [True]
+
+
+
+async def test_dashboard_write_task_is_cancelled_on_unload(hass, freezer):
+    """An in-progress dashboard write is cancelled when the config entry unloads."""
+    callbacks = []
+
+    def capture_timer(_hass, _delay, callback):
+        callbacks.append(callback)
+        return lambda: None
+
+    started = asyncio.Event()
+
+    async def blocked_write(_hass, _devices):
+        started.set()
+        await asyncio.Future()
+
+    with patch(
+        "custom_components.bbox_4g.coordinator.async_call_later",
+        side_effect=capture_timer,
+    ):
+        entry = await setup(
+            hass,
+            freezer,
+            FakeClient(),
+            options={"dashboards": ["native"]},
+        )
+        coordinator = hass.data["bbox_4g"][entry.entry_id]["coordinator"]
+        assert callbacks
+
+        with patch(
+            "custom_components.bbox_4g.coordinator.async_write_dashboard",
+            new=blocked_write,
+        ):
+            callbacks[-1](None)
+            await started.wait()
+            write_task = coordinator._dashboard_write_task
+            assert write_task is not None and not write_task.done()
+
+            assert await hass.config_entries.async_unload(entry.entry_id)
+
+            assert write_task.cancelled()
+            assert coordinator._dashboard_write_task is None
+
