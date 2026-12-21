@@ -115,7 +115,10 @@ async def setup(hass, freezer, client, profiles=None, options=None):
                                      [{"id": "p_lea", "name": "Léa", "macs": [LEA, LEA2]}], **(options or {})},
                             unique_id="192.168.1.1")
     entry.add_to_hass(hass)
-    with patch("custom_components.bbox_4g.detect_client", return_value=client):
+    # Patch the integration's complete client factory rather than the
+    # imported detect_client symbol. This guarantees setup never performs
+    # real router discovery/network I/O in the executor.
+    with patch("custom_components.bbox_4g._build_client", return_value=client):
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
     return entry
