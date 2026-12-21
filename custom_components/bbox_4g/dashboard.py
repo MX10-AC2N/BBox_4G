@@ -981,9 +981,21 @@ def _config_for(hass: HomeAssistant, kind: str) -> dict[str, Any]:
             for card in section.get("cards", [])[:1]
         )]
     elif home.get("cards"):
-        home["cards"] = [card for card in home["cards"] if not (
-            isinstance(card, dict) and (card.get("title", "").startswith(_t(hass)["parental"]))
-        )]
+        parental_title = _t(hass)["parental"]
+
+        def is_parental_card(card: dict[str, Any]) -> bool:
+            """Recognize parental cards, including auto's vertical-stack wrapper."""
+            title = card.get("title", "")
+            if not title and card.get("type") == "vertical-stack":
+                nested = card.get("cards", [])
+                if nested and isinstance(nested[0], dict):
+                    title = nested[0].get("title", "")
+            return isinstance(title, str) and title.startswith(parental_title)
+
+        home["cards"] = [
+            card for card in home["cards"]
+            if not (isinstance(card, dict) and is_parental_card(card))
+        ]
     config["views"].extend([_wifi_view(hass, kind), _parental_view(hass, kind), _configuration_view(hass)])
     return config
 
