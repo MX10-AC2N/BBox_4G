@@ -245,5 +245,49 @@
         }
       }
     }
+  },
+  "entity": {
+    "switch": {
+      "wifi_schedule": {
+        "name": "Programmation Wi-Fi"
+      },
+      "wifi_schedule_enabled": {
+        "name": "Programmation Wi-Fi"
+      },
+      "wifi_schedule_day_mon": {
+        "name": "Programmation Wi-Fi · Lundi"
+      },
+      "wifi_schedule_day_tue": {
+        "name": "Programmation Wi-Fi · Mardi"
+      },
+      "wifi_schedule_day_wed": {
+        "name": "Programmation Wi-Fi · Mercredi"
+      },
+      "wifi_schedule_day_thu": {
+        "name": "Programmation Wi-Fi · Jeudi"
+      },
+      "wifi_schedule_day_fri": {
+        "name": "Programmation Wi-Fi · Vendredi"
+      },
+      "wifi_schedule_day_sat": {
+        "name": "Programmation Wi-Fi · Samedi"
+      },
+      "wifi_schedule_day_sun": {
+        "name": "Programmation Wi-Fi · Dimanche"
+      }
+    },
+    "select": {
+      "wifi_schedule_resume_mode": {
+        "name": "Mode de réactivation Wi-Fi"
+      }
+    },
+    "time": {
+      "wifi_schedule_off": {
+        "name": "Heure de coupure Wi-Fi"
+      },
+      "wifi_schedule_on": {
+        "name": "Heure de réactivation Wi-Fi"
+      }
+    }
   }
 }

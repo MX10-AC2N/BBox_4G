@@ -253,5 +253,49 @@
         }
       }
     }
+  },
+  "entity": {
+    "switch": {
+      "wifi_schedule": {
+        "name": "Wi-Fi schedule"
+      },
+      "wifi_schedule_enabled": {
+        "name": "Wi-Fi schedule"
+      },
+      "wifi_schedule_day_mon": {
+        "name": "Wi-Fi schedule · Monday"
+      },
+      "wifi_schedule_day_tue": {
+        "name": "Wi-Fi schedule · Tuesday"
+      },
+      "wifi_schedule_day_wed": {
+        "name": "Wi-Fi schedule · Wednesday"
+      },
+      "wifi_schedule_day_thu": {
+        "name": "Wi-Fi schedule · Thursday"
+      },
+      "wifi_schedule_day_fri": {
+        "name": "Wi-Fi schedule · Friday"
+      },
+      "wifi_schedule_day_sat": {
+        "name": "Wi-Fi schedule · Saturday"
+      },
+      "wifi_schedule_day_sun": {
+        "name": "Wi-Fi schedule · Sunday"
+      }
+    },
+    "select": {
+      "wifi_schedule_resume_mode": {
+        "name": "Wi-Fi resume mode"
+      }
+    },
+    "time": {
+      "wifi_schedule_off": {
+        "name": "Wi-Fi off time"
+      },
+      "wifi_schedule_on": {
+        "name": "Wi-Fi resume time"
+      }
+    }
   }
 }
