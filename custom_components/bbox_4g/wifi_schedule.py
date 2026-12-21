@@ -30,6 +30,7 @@ class WifiSchedule:
         self._cancel: Any = None
         self._last_target: tuple[bool, bool] | None = None
         self._running = False
+        self._applying = False
 
     @property
     def config(self) -> dict[str, Any]:
@@ -85,6 +86,18 @@ class WifiSchedule:
 
     async def async_apply(self, force: bool = False) -> None:
         """Reconcile radio states; failures are retried on the next minute tick."""
+        # Time-change callbacks and startup reconciliation can overlap.
+        # Serialize them to avoid duplicate commands reaching the router.
+        if self._applying:
+            return
+        self._applying = True
+        try:
+            await self._async_apply(force=force)
+        finally:
+            self._applying = False
+
+    async def _async_apply(self, force: bool = False) -> None:
+        """Apply the current target while holding the reconciliation guard."""
         cfg = self.config
         if not cfg["enabled"]:
             self._last_target = None
