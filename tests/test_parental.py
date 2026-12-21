@@ -536,7 +536,9 @@ async def test_wifi_schedule_resume_modes(hass, freezer):
     from custom_components.bbox_4g.wifi_schedule import WifiSchedule
 
     entry = await setup(hass, freezer, FakeClient(), options={
-        "wifi_schedule_enabled": True,
+        # Keep the scheduler disabled during setup: this test validates target
+        # selection only and should not start an executor worker.
+        "wifi_schedule_enabled": False,
         "wifi_schedule_off": "23:00",
         "wifi_schedule_on": "06:30",
         "wifi_schedule_days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
