@@ -199,13 +199,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Décharge l'intégration."""
-    parental = (hass.data.get(DOMAIN, {}).get(entry.entry_id) or {}).get("parental")
+    data = hass.data.get(DOMAIN, {}).get(entry.entry_id) or {}
+    coordinator = data.get("coordinator")
+    if coordinator:
+        await coordinator.async_stop()
+    parental = data.get("parental")
     if parental:
         await parental.async_stop()
-    timers = (hass.data.get(DOMAIN, {}).get(entry.entry_id) or {}).get("wifi_timers")
+    timers = data.get("wifi_timers")
     if timers:
         await timers.async_stop()
-    wifi_schedule = (hass.data.get(DOMAIN, {}).get(entry.entry_id) or {}).get("wifi_schedule")
+    wifi_schedule = data.get("wifi_schedule")
     if wifi_schedule:
         await wifi_schedule.async_stop()
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

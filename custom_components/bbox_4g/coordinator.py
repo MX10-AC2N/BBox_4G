@@ -7,6 +7,7 @@ Home Assistant redemande le mot de passe si les identifiants sont refusés.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import timedelta
 from typing import Any
@@ -63,6 +64,11 @@ class BboxCoordinator(DataUpdateCoordinator):
         # Signature de la liste d'appareils : sert à ne réécrire le tableau
         # de bord que lorsqu'elle change.
         self._dashboard_signature: tuple[tuple[str, str], ...] = ()
+        # Le minuteur et la tâche d'écriture doivent être maîtrisés par le
+        # coordinateur afin qu'aucun travail différé ne survive au déchargement.
+        self._dashboard_write_unsub = None
+        self._dashboard_write_task: asyncio.Task[None] | None = None
+        self._stopped = False
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Lit l'état de la box (dans l'exécuteur pour ne pas bloquer)."""
@@ -122,14 +128,54 @@ class BboxCoordinator(DataUpdateCoordinator):
             return
         self._dashboard_signature = signature
 
-        async def _write(_now: Any) -> None:
+        if self._stopped:
+            return
+
+        async def _write() -> None:
             try:
                 await async_write_dashboard(self.hass, devices)
             except Exception as err:  # pragma: no cover - defensive
                 _LOGGER.warning("Unable to update the dashboard: %s", err)
+            finally:
+                if self._dashboard_write_task is asyncio.current_task():
+                    self._dashboard_write_task = None
 
+        def _start_write(_now: Any) -> None:
+            # Le callback du minuteur a été consommé : seule la tâche reste
+            # éventuellement active et elle est suivie séparément.
+            self._dashboard_write_unsub = None
+            if self._stopped:
+                return
+            self._dashboard_write_task = self.hass.async_create_task(
+                _write(), name=f"{DOMAIN} dashboard write"
+            )
+
+        # Une nouvelle signature remplace une écriture encore en attente.
+        if self._dashboard_write_unsub is not None:
+            self._dashboard_write_unsub()
         # Leave time for the platforms to create the entities of new devices.
-        async_call_later(self.hass, 20, _write)
+        self._dashboard_write_unsub = async_call_later(
+            self.hass, 20, _start_write
+        )
+
+    async def async_stop(self) -> None:
+        """Annule tout travail différé avant le déchargement."""
+        self._stopped = True
+        if self._dashboard_write_unsub is not None:
+            self._dashboard_write_unsub()
+            self._dashboard_write_unsub = None
+
+        task = self._dashboard_write_task
+        if task is not None:
+            if not task.done():
+                task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+            finally:
+                if self._dashboard_write_task is task:
+                    self._dashboard_write_task = None
 
     def _read_state(self) -> dict[str, Any]:
         """Lecture réelle de l'état."""
