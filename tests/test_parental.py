@@ -277,7 +277,7 @@ async def test_options_flow(hass, freezer):
     c = FakeClient()
     entry = await setup(hass, freezer, c, profiles=[], options={"scan_interval": 60, "block_scope": "lan"})
     r = await hass.config_entries.options.async_init(entry.entry_id)
-    assert r["type"] == "menu" and r["menu_options"] == ["settings", "wifi_schedule", "device_names", "parental_add"]
+    assert r["type"] == "menu" and r["menu_options"] == ["settings", "device_names", "parental_add"]
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"next_step_id": "parental_add"})
     assert r["type"] == "form"
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"name": " ", "macs": [LEA]})
@@ -530,3 +530,26 @@ async def test_wifi_timer(hass, freezer):
         assert "guest" not in timers.timers
     finally:
         loop.slow_callback_duration = previous_slow_callback_duration
+
+async def test_wifi_schedule_resume_modes(hass, freezer):
+    """The schedule restores exactly the selected radio band(s)."""
+    from custom_components.bbox_4g.wifi_schedule import WifiSchedule
+
+    entry = await setup(hass, freezer, FakeClient(), options={
+        "wifi_schedule_enabled": True,
+        "wifi_schedule_off": "23:00",
+        "wifi_schedule_on": "06:30",
+        "wifi_schedule_days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    })
+    schedule = hass.data["bbox_4g"][entry.entry_id]["wifi_schedule"]
+    from datetime import datetime, timezone
+    from unittest.mock import patch
+
+    with patch("homeassistant.util.dt.now", return_value=datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)):
+        for mode, expected in (("24", (True, False)), ("all", (True, True)), ("5", (False, True))):
+            options = dict(entry.options)
+            options["wifi_schedule_resume_mode"] = mode
+            hass.config_entries.async_update_entry(entry, options=options)
+            schedule.entry = entry
+            assert schedule.config["resume_mode"] == mode
+            assert schedule._target() == expected

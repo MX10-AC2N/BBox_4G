@@ -30,7 +30,7 @@ async def test_dashboards(hass, freezer):
         assert "Contrôle parental" in text and "Léa" in text, kind
         # every entity id referenced exists
         import re
-        for m in set(re.findall(r"\b(?:switch|sensor|binary_sensor|button|time|number)\.[a-z0-9_]+", text)):
+        for m in set(re.findall(r"\b(?:switch|sensor|binary_sensor|button|time|number|select)\.[a-z0-9_]+", text)):
             assert m == "button.press" or m in reg_ids, (kind, m)
         n = 0
         for s in walk(cfg):
@@ -41,8 +41,8 @@ async def test_dashboards(hass, freezer):
                     print("RENDER", kind, repr(out))
         print(kind, "templates ok:", n)
     cfg = D._config_for(hass, "mushroom")
-    sec = cfg["views"][0]["sections"]
-    assert [s["cards"][0].get("heading") or s["cards"][0].get("title") for s in sec][-1] == "Contrôle parental"
+    assert [view["path"] for view in cfg["views"]] == ["home", "wifi", "parental", "configuration"]
+    assert "Léa" in json.dumps(cfg["views"][2], ensure_ascii=False)
     # saved through the real storage path
     assert await D.async_create_storage_dashboard(hass, "native") == "new"
 
@@ -98,7 +98,7 @@ async def test_sections_are_exclusive_and_texts_render(hass, freezer):
     title = secs[1]["cards"][0]["title"]
     n = Template(title, hass).async_render(parse_result=False)
     assert n.startswith("Appareils connectés (") and n.endswith(")"), n
-    status_card = D._config_for(hass, "mushroom")["views"][0]["sections"][3]["cards"][1]["cards"][0]
+    status_card = D._config_for(hass, "mushroom")["views"][2]["cards"][0]["cards"][0]
     sec = Template(status_card["secondary"], hass).async_render(parse_result=False)
     print("SECONDARY", sec)
     assert "Semaine 21:00–07:00" in sec and "Week-end 22:00–08:00" in sec, sec
