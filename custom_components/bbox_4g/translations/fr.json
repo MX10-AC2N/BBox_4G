@@ -38,6 +38,7 @@
         "title": "Options Bbox",
         "menu_options": {
           "settings": "Réglages généraux",
+          "wifi_schedule": "Programmation Wi-Fi",
           "parental_add": "Contrôle parental : ajouter un profil",
           "parental_edit": "Contrôle parental : modifier un profil",
           "parental_remove": "Contrôle parental : supprimer un profil",
@@ -94,6 +95,20 @@
         "description": "{device}\\n\\nLaissez vide pour revenir au nom de la box.",
         "data": {
           "name": "Nom"
+        }
+      },
+      "wifi_schedule": {
+        "title": "Programmation Wi-Fi",
+        "description": "Configurez la coupure nocturne et la réactivation matinale du Wi-Fi 2,4 GHz.",
+        "data": {
+          "enabled": "Activer la programmation Wi-Fi",
+          "off_time": "Désactiver le Wi-Fi à",
+          "on_time": "Réactiver le 2,4 GHz à",
+          "days": "Jours concernés"
+        },
+        "error": {
+          "invalid_window": "L'heure de coupure doit être postérieure à l'heure de réactivation matinale.",
+          "no_days": "Sélectionnez au moins un jour."
         }
       }
     },
