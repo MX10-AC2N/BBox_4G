@@ -535,26 +535,48 @@ async def test_wifi_timer(hass, freezer):
         loop.slow_callback_duration = previous_slow_callback_duration
 
 async def test_wifi_schedule_resume_modes(hass, freezer):
-    """The schedule restores exactly the selected radio band(s)."""
+    """The schedule restores exactly the selected radio band(s), including after option reloads."""
     from custom_components.bbox_4g.wifi_schedule import WifiSchedule
 
-    entry = await setup(hass, freezer, FakeClient(), options={
-        # Keep the scheduler disabled during setup: this test validates target
-        # selection only and should not start an executor worker.
-        "wifi_schedule_enabled": False,
-        "wifi_schedule_off": "23:00",
-        "wifi_schedule_on": "06:30",
-        "wifi_schedule_days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
-    })
-    schedule = hass.data["bbox_4g"][entry.entry_id]["wifi_schedule"]
-    from datetime import datetime, timezone
-    from unittest.mock import patch
+    client = FakeClient()
+    # async_update_entry invokes the integration's update listener and reloads
+    # the config entry. Keep the router client factory mocked for the entire
+    # sequence, not just for the initial setup performed by setup().
+    with patch("custom_components.bbox_4g._build_client", return_value=client) as build_client:
+        entry = await setup(hass, freezer, client, options={
+            "wifi_schedule_enabled": False,
+            "wifi_schedule_off": "23:00",
+            "wifi_schedule_on": "06:30",
+            "wifi_schedule_days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        })
 
-    with patch("homeassistant.util.dt.now", return_value=datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc)):
-        for mode, expected in (("24", (True, False)), ("all", (True, True)), ("5", (False, True))):
-            options = dict(entry.options)
-            options["wifi_schedule_resume_mode"] = mode
-            hass.config_entries.async_update_entry(entry, options=options)
-            schedule.entry = entry
-            assert schedule.config["resume_mode"] == mode
-            assert schedule._target() == expected
+        from datetime import datetime, timezone
+
+        with patch(
+            "homeassistant.util.dt.now",
+            return_value=datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc),
+        ):
+            for reload_count, (mode, expected) in enumerate(
+                (
+                    ("24", (True, False)),
+                    ("all", (True, True)),
+                    ("5", (False, True)),
+                ),
+                start=1,
+            ):
+                options = dict(entry.options)
+                options["wifi_schedule_resume_mode"] = mode
+                hass.config_entries.async_update_entry(entry, options=options)
+
+                # The update listener reloads the config entry asynchronously.
+                # Wait for it before inspecting the newly-created scheduler.
+                await hass.async_block_till_done(wait_background_tasks=True)
+                schedule = hass.data["bbox_4g"][entry.entry_id]["wifi_schedule"]
+                assert build_client.call_count == reload_count
+                assert isinstance(schedule, WifiSchedule)
+                assert schedule.config["resume_mode"] == mode
+                assert schedule._target() == expected
+
+        # setup() temporarily installs its own factory mock for initial setup;
+        # all three subsequent config-entry reloads must use this outer mock.
+        assert build_client.call_count == 3
