@@ -1,3 +1,21 @@
+# v2.5.0 – Wi-Fi scheduler
+
+- **Recurring Wi-Fi schedule** configurable from the integration options: switch both 2.4 GHz and 5 GHz radios off overnight, then restore 2.4 GHz only in the morning.
+- Select the active days and customize the off/on times.
+- Reconcile the expected radio state when Home Assistant starts and retry failed router commands on the next minute tick.
+- Existing Wi-Fi switches and the one-shot `wifi_timer` service remain available.
+
+---
+
+# v2.4.0 – Home Assistant compatibility and CI improvements
+
+- Updated device-registry parent-device handling for current Home Assistant APIs, retaining compatibility with older supported signatures.
+- Added HACS integration categories and explicit network connectivity metadata.
+- Modernized GitHub Actions validation and added a Home Assistant deprecation audit.
+- Updated the test environment and removed a misleading asyncio slow-callback warning caused by the simulated clock.
+
+---
+
 # v2.3.0 – Alerts, bonus time, holiday mode
 
 - **Alerts**: `Alertes` event entity per profile (`quota_warning`, `quota_reached`, `bedtime_start`, `bedtime_end`, `override_started`) and a box-level `Nouvel appareil` event for unknown devices joining the network.
