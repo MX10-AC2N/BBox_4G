@@ -15,6 +15,25 @@ from pathlib import Path
 
 import pytest
 
+
+# Compatibility shim for pytest-homeassistant-custom-component versions that
+# still patch habluetooth.util.recover_adapter, removed in habluetooth 10.
+# The BBox integration does not use Bluetooth; this keeps the upstream test
+# fixture importable without changing Home Assistant runtime behaviour.
+try:
+    import habluetooth.util as _habluetooth_util
+except ImportError:  # pragma: no cover
+    _habluetooth_util = None
+
+if (
+    _habluetooth_util is not None
+    and not hasattr(_habluetooth_util, "recover_adapter")
+):
+    def _recover_adapter_compat(*args, **kwargs):
+        return None
+
+    _habluetooth_util.recover_adapter = _recover_adapter_compat
+
 pytest_plugins = "pytest_homeassistant_custom_component"
 
 REPO = "MX10-AC2N/BBox_4G"
