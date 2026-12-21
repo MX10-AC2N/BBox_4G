@@ -192,7 +192,7 @@ class BboxOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        menu = ["settings", "device_names", "parental_add"]
+        menu = ["settings", "wifi_schedule", "device_names", "parental_add"]
         if self._profiles():
             menu += ["parental_edit", "parental_remove"]
         return self.async_show_menu(step_id="init", menu_options=menu)

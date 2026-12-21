@@ -95,7 +95,15 @@ _TEXTS: dict[str, dict[str, str]] = {
         "wifi_days": "Jours actifs",
         "wifi_schedule_hint": "Les horaires, les jours actifs et le mode de réactivation se règlent directement ici.",
         "configuration": "Configuration",
-        "configuration_hint": "Les réglages généraux de l'intégration et le choix des dashboards restent accessibles dans les options Bbox.",
+        "configuration_hint": "Vue d'ensemble des réglages actifs. Le bouton ouvre la page de l'intégration ; vous pourrez ensuite accéder à ses options pour les modifier.",
+        "configuration_open": "Ouvrir la page de l'intégration",
+        "configuration_scan": "Intervalle d'actualisation",
+        "configuration_scope": "Portée du blocage",
+        "configuration_mode": "Gestion des appareils",
+        "configuration_dashboards": "Dashboards activés",
+        "configuration_no_dashboard": "Aucun dashboard sélectionné",
+        "configuration_entry": "Paramètres de l'intégration",
+        "configuration_seconds": "s",
         "pc_empty": "Aucun profil parental configuré.",
         "pc_windows": "Plages de coupure",
         "pc_control": "Contrôle",
@@ -157,7 +165,15 @@ _TEXTS: dict[str, dict[str, str]] = {
         "wifi_days": "Active days",
         "wifi_schedule_hint": "Set the times, active days and resume mode directly here.",
         "configuration": "Configuration",
-        "configuration_hint": "General integration settings and dashboard selection remain available from the Bbox integration options.",
+        "configuration_hint": "Overview of the active settings. The button opens the integration page, where you can then access its options.",
+        "configuration_open": "Open integration page",
+        "configuration_scan": "Refresh interval",
+        "configuration_scope": "Blocking scope",
+        "configuration_mode": "Device management",
+        "configuration_dashboards": "Enabled dashboards",
+        "configuration_no_dashboard": "No dashboard selected",
+        "configuration_entry": "Integration settings",
+        "configuration_seconds": "s",
         "pc_empty": "No parental profile configured.",
         "pc_windows": "Bedtime windows",
         "pc_control": "Control",
@@ -961,9 +977,50 @@ def _parental_view(hass: HomeAssistant, kind: str) -> dict[str, Any]:
 
 
 def _configuration_view(hass: HomeAssistant) -> dict[str, Any]:
+    """Show the active integration settings and link to their native editor."""
     txt = _t(hass)
-    cards = [{"type": "markdown", "content": txt["configuration_hint"]}]
-    return {"title": txt["configuration"], "path": "configuration", "icon": "mdi:cog", "type": "masonry", "cards": cards}
+    cards: list[dict[str, Any]] = [
+        {"type": "markdown", "content": txt["configuration_hint"]}
+    ]
+    entries = hass.config_entries.async_entries(DOMAIN)
+    if not entries:
+        cards.append({"type": "markdown", "content": txt["configuration_no_dashboard"]})
+    for entry in entries:
+        options = dict(entry.options or {})
+        scope = str(options.get(CONF_BLOCK_SCOPE, DEFAULT_BLOCK_SCOPE))
+        scope_labels = {
+            "lan": "LAN", "wifi": "Wi-Fi", "internet": "Internet", "all": "Tous les accès"
+        }
+        device_mode = str(options.get("device_mode", "under_box"))
+        mode_labels = {
+            "under_box": "Appareils sous la Bbox", "separate": "Appareils séparés"
+        }
+        dashboard_names = {
+            DASHBOARD_NATIVE: "Native", DASHBOARD_AUTO: "Auto-entities",
+            DASHBOARD_MUSHROOM: "Mushroom",
+        }
+        selected = [dashboard_names[value] for value in options.get(CONF_DASHBOARDS, []) if value in dashboard_names]
+        summary = "\n".join((
+            f"### {txt['configuration_entry']} — {entry.title}",
+            f"- **{txt['configuration_scan']} :** {options.get('scan_interval', 60)} {txt['configuration_seconds']}",
+            f"- **{txt['configuration_scope']} :** {scope_labels.get(scope, scope)}",
+            f"- **{txt['configuration_mode']} :** {mode_labels.get(device_mode, device_mode)}",
+            f"- **{txt['configuration_dashboards']} :** {', '.join(selected) if selected else txt['configuration_no_dashboard']}",
+        ))
+        cards.append({"type": "markdown", "content": summary})
+        cards.append({
+            "type": "button",
+            "name": txt["configuration_open"],
+            "icon": "mdi:cog-outline",
+            "tap_action": {
+                "action": "navigate",
+                "navigation_path": f"/config/integrations/integration/{entry.entry_id}",
+            },
+        })
+    return {
+        "title": txt["configuration"], "path": "configuration",
+        "icon": "mdi:cog", "type": "masonry", "cards": cards,
+    }
 
 
 def _config_for(hass: HomeAssistant, kind: str) -> dict[str, Any]:
