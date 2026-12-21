@@ -41,7 +41,8 @@
           "parental_add": "Parental control: add a profile",
           "parental_edit": "Parental control: edit a profile",
           "parental_remove": "Parental control: remove a profile",
-          "device_names": "Rename devices"
+          "device_names": "Rename devices",
+          "wifi_schedule": "Wi-Fi schedule"
         }
       },
       "settings": {
@@ -95,12 +96,24 @@
         "data": {
           "name": "Name"
         }
+      },
+      "wifi_schedule": {
+        "title": "Wi-Fi schedule",
+        "description": "Configure recurring night shutdown and morning 2.4 GHz activation.",
+        "data": {
+          "enabled": "Enable Wi-Fi schedule",
+          "off_time": "Switch Wi-Fi off at",
+          "on_time": "Switch 2.4 GHz back on at",
+          "days": "Days"
+        }
       }
     },
     "error": {
       "name_required": "Enter a name.",
       "name_exists": "A profile with this name already exists.",
-      "no_device": "Select at least one device."
+      "no_device": "Select at least one device.",
+      "invalid_window": "The shutdown time must be later than the morning reactivation time.",
+      "no_days": "Select at least one day."
     }
   },
   "services": {

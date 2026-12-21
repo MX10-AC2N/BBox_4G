@@ -143,6 +143,10 @@ automation:
 - **Minuteur Wi-Fi** `bbox_4g.wifi_timer` (`band` : `all`, `24`, `5`, `guest` ; `minutes`) : allume une bande maintenant et l'éteint après le délai ; survit à un redémarrage ; `0` annule. Le réseau invité ne fonctionne que si la box l'expose (pas sur tous les modèles Huawei : une erreur claire est renvoyée sinon).
 - Services `bbox_4g.add_quota_time` (`profile`, `device` facultatif, `minutes`) et `bbox_4g.grant_extra_time` (`device` facultatif).
 
+### Programmation Wi-Fi récurrente
+
+Configurez **Programmation Wi-Fi** dans les options de l’intégration Bbox. Choisissez les jours, l’heure de coupure nocturne (par défaut `23:00`) et l’heure de réactivation matinale du 2,4 GHz (par défaut `06:30`). Lorsqu’elle est activée, les bandes 2,4 GHz et 5 GHz sont coupées pendant la nuit ; le jour, le 2,4 GHz est activé et le 5 GHz reste désactivé. L’intégration réapplique l’état attendu après un redémarrage de Home Assistant. Cette fonction est indépendante du service ponctuel `wifi_timer`.
+
 ## Services
 
 | Service | Arguments |

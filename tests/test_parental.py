@@ -277,7 +277,7 @@ async def test_options_flow(hass, freezer):
     c = FakeClient()
     entry = await setup(hass, freezer, c, profiles=[], options={"scan_interval": 60, "block_scope": "lan"})
     r = await hass.config_entries.options.async_init(entry.entry_id)
-    assert r["type"] == "menu" and r["menu_options"] == ["settings", "device_names", "parental_add"]
+    assert r["type"] == "menu" and r["menu_options"] == ["settings", "wifi_schedule", "device_names", "parental_add"]
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"next_step_id": "parental_add"})
     assert r["type"] == "form"
     r = await hass.config_entries.options.async_configure(r["flow_id"], {"name": " ", "macs": [LEA]})
@@ -443,6 +443,53 @@ async def test_custom_names(hass, freezer):
         await hass.async_block_till_done()
     assert entry.options["device_names"] == {}
     assert hass.data["bbox_4g"][entry.entry_id]["coordinator"].device_by_mac(LEA)["name"] == "Tel Léa"
+
+
+
+
+async def test_wifi_schedule_night_and_morning(hass, freezer):
+    """The Wi-Fi scheduler disables both radios overnight and restores only 2.4 GHz in the morning.
+    FR: Le programmateur coupe les deux bandes Wi-Fi la nuit et ne réactive que le 2,4 GHz le matin.
+    """
+    # Moving the freezer by several hours also advances time.monotonic().
+    # Avoid reporting that synthetic time jump as a real slow asyncio task.
+    loop = asyncio.get_running_loop()
+    previous_slow_callback_duration = loop.slow_callback_duration
+    loop.slow_callback_duration = max(previous_slow_callback_duration, 7501.0)
+    try:
+        c = FakeClient()
+        entry = await setup(
+            hass, freezer, c,
+            options={
+                "wifi_schedule_enabled": True,
+                "wifi_schedule_off": "23:00",
+                "wifi_schedule_on": "06:30",
+                "wifi_schedule_days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+            },
+        )
+        scheduler = hass.data["bbox_4g"][entry.entry_id]["wifi_schedule"]
+        assert c.wifi[-2:] == [("24", True), ("5", False)]
+
+        c.wifi.clear()
+        freezer.move_to(at(2026, 11, 9, 23, 0))
+        await scheduler.async_apply()
+        assert c.wifi == [("24", False), ("5", False)]
+
+        c.wifi.clear()
+        freezer.move_to(at(2026, 11, 10, 6, 30))
+        await scheduler.async_apply()
+        assert c.wifi == [("24", True), ("5", False)]
+    finally:
+        loop.slow_callback_duration = previous_slow_callback_duration
+
+
+async def test_wifi_schedule_disabled_does_not_change_radios(hass, freezer):
+    """A disabled Wi-Fi schedule leaves the router's radio state untouched.
+    FR: Une programmation Wi-Fi désactivée ne modifie pas l'état des bandes du routeur.
+    """
+    c = FakeClient()
+    await setup(hass, freezer, c, options={"wifi_schedule_enabled": False})
+    assert c.wifi == []
 
 
 async def test_wifi_timer(hass, freezer):

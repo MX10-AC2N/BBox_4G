@@ -192,10 +192,63 @@ class BboxOptionsFlow(config_entries.OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        menu = ["settings", "device_names", "parental_add"]
+        menu = ["settings", "wifi_schedule", "device_names", "parental_add"]
         if self._profiles():
             menu += ["parental_edit", "parental_remove"]
         return self.async_show_menu(step_id="init", menu_options=menu)
+
+
+    # -- Wi-Fi schedule ------------------------------------------------------
+
+    async def async_step_wifi_schedule(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        current = dict(self.config_entry.options or {})
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            # This feature intentionally models an overnight quiet period.
+            # Requiring off > on avoids ambiguous same-day windows.
+            if user_input["off_time"] <= user_input["on_time"]:
+                errors["base"] = "invalid_window"
+            elif not user_input["days"]:
+                errors["base"] = "no_days"
+            else:
+                options = {
+                    **current,
+                    "wifi_schedule_enabled": bool(user_input["enabled"]),
+                    "wifi_schedule_off": user_input["off_time"],
+                    "wifi_schedule_on": user_input["on_time"],
+                    "wifi_schedule_days": list(user_input["days"]),
+                }
+                return self.async_create_entry(title="", data=options)
+
+        days = {
+            "mon": "Monday", "tue": "Tuesday", "wed": "Wednesday",
+            "thu": "Thursday", "fri": "Friday", "sat": "Saturday",
+            "sun": "Sunday",
+        }
+        return self.async_show_form(
+            step_id="wifi_schedule",
+            data_schema=vol.Schema({
+                vol.Required(
+                    "enabled",
+                    default=current.get("wifi_schedule_enabled", False),
+                ): bool,
+                vol.Required(
+                    "off_time",
+                    default=current.get("wifi_schedule_off", "23:00"),
+                ): vol.Match(r"^(?:[01]\d|2[0-3]):[0-5]\d$"),
+                vol.Required(
+                    "on_time",
+                    default=current.get("wifi_schedule_on", "06:30"),
+                ): vol.Match(r"^(?:[01]\d|2[0-3]):[0-5]\d$"),
+                vol.Required(
+                    "days",
+                    default=current.get("wifi_schedule_days", list(days)),
+                ): cv.multi_select(days),
+            }),
+            errors=errors,
+        )
 
     # -- custom device names -----------------------------------------------
 

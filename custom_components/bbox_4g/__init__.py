@@ -62,6 +62,7 @@ from .dashboard import async_setup_selected_dashboards
 from .devices import box_device_info
 from .parental import BONUS_MINUTES, OVERRIDE_MINUTES, QUOTA_MAX, ParentalManager
 from .wifi_timer import BANDS, WifiTimers
+from .wifi_schedule import WifiSchedule
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -166,15 +167,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     parental = ParentalManager(hass, entry, coordinator)
     timers = WifiTimers(hass, entry, coordinator)
+    wifi_schedule = WifiSchedule(hass, entry, coordinator)
     hass.data[DOMAIN][entry.entry_id] = {
         "coordinator": coordinator,
         "client": client,
         "parental": parental,
         "wifi_timers": timers,
+        "wifi_schedule": wifi_schedule,
     }
 
     await parental.async_start()
     await timers.async_start()
+    await wifi_schedule.async_start()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
 
@@ -201,6 +205,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     timers = (hass.data.get(DOMAIN, {}).get(entry.entry_id) or {}).get("wifi_timers")
     if timers:
         await timers.async_stop()
+    wifi_schedule = (hass.data.get(DOMAIN, {}).get(entry.entry_id) or {}).get("wifi_schedule")
+    if wifi_schedule:
+        await wifi_schedule.async_stop()
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)

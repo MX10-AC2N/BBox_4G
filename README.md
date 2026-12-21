@@ -145,6 +145,10 @@ automation:
 - **Wi-Fi timer** `bbox_4g.wifi_timer` (`band`: `all`, `24`, `5`, `guest`; `minutes`): switches a band on now and off again after the delay; survives a restart; `0` cancels. The guest network works only where the box exposes it (not on every Huawei model: you get a clear error otherwise).
 - Services `bbox_4g.add_quota_time` (`profile`, optional `device`, `minutes`) and `bbox_4g.grant_extra_time` (optional `device`).
 
+### Recurring Wi-Fi schedule
+
+Configure **Wi-Fi schedule** in the Bbox integration options. Choose the days, the nightly Wi-Fi shutdown time (default `23:00`) and the morning 2.4 GHz reactivation time (default `06:30`). When enabled, both 2.4 GHz and 5 GHz are switched off overnight; in the daytime, 2.4 GHz is enabled and 5 GHz remains disabled. The integration reconciles the expected state after Home Assistant restarts. This is separate from the one-shot `wifi_timer` service.
+
 ## Services
 
 | Service | Arguments |
